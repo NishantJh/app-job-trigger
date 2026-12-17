@@ -1,6 +1,6 @@
 # app-job-trigger
 
-Starts the timed GitHub Actions data jobs of the private app repos with one token.
+Starts the timed GitHub Actions data jobs of the app repos, and of the public india-open-data mirrors they read, with one token.
 
 ## Cloudflare Worker (on-time starts)
 
@@ -9,9 +9,11 @@ GitHub runs timed jobs hours late, so `worker/` holds a Cloudflare Worker that w
 
 | App | Workflow | When (IST) |
 |-|-|-|
-| RBIRegHelper | crawl.yml | 06:50 daily |
+| india-open-data | rbi-regs.yml | 06:20 daily |
+| india-open-data | liquidity.yml | 10:35, Monday to Saturday |
+| RBIRegHelper | crawl.yml | 08:50 daily, after the RBI mirror |
 | FXForecaster | refresh.yml | Monday 06:00 |
-| LiquidityLens | data.yml | 10:50, Monday to Saturday |
+| LiquidityLens | data.yml | 11:15, Monday to Saturday, after the liquidity mirror |
 | VakraX | eod.yml | 19:00, Monday to Friday |
 | PricePulseIndia | refresh-data.yml | CPI 16:05 and 16:35 on the 12th-15th; WPI 12:05 and 12:35 on the 14th-17th; Service PPI 12:05 and 12:35 on the 24th-27th of Feb, May, Aug, Nov. Its own check runs only on the release day. |
 
@@ -26,7 +28,7 @@ Change times in `worker/src/schedule.js`. Run the tests with `cd worker && npm t
    `npx wrangler deploy`. Deploy.
 3. The Worker's **Settings > Variables and Secrets** > Add > type **Secret**, name `GH_TOKEN`,
    value: the same token as this repo's `APPS_TRIGGER_TOKEN` secret (it needs Actions read and
-   write on the five app repos). Save.
+   write on the five app repos and india-open-data). Save.
 4. Check the Worker's **Settings > Trigger events** shows `*/5 * * * *`. Starts appear under
    its logs and under each app's Actions tab.
 5. After a few days of on-time starts, delete the `schedule:` block in
