@@ -1,0 +1,12 @@
+# Cloudflare Worker that starts the apps' GitHub Actions data jobs on time.
+# One Cron Trigger (free plan allows 5 per account); the job table is in src/schedule.js.
+name = "app-job-trigger"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+workers_dev = false
+
+[triggers]
+crons = ["*/5 * * * *"]
+
+[observability]
+enabled = true
