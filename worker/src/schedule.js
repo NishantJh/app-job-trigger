@@ -3,9 +3,12 @@
 // PricePulseIndia sends `release` so its own check skips slots that are not the release day.
 
 export const JOBS = [
-  { app: "RBIRegHelper", workflow: "crawl.yml", time: "06:50" },
+  // The public india-open-data mirrors read RBI first (free minutes); the private apps read the mirror after.
+  { app: "india-open-data", workflow: "rbi-regs.yml", time: "06:20" },
+  { app: "india-open-data", workflow: "liquidity.yml", time: "10:35", days: [1, 2, 3, 4, 5, 6] },
+  { app: "RBIRegHelper", workflow: "crawl.yml", time: "08:50" },
   { app: "FXForecaster", workflow: "refresh.yml", time: "06:00", days: [1] },
-  { app: "LiquidityLens", workflow: "data.yml", time: "10:50", days: [1, 2, 3, 4, 5, 6] },
+  { app: "LiquidityLens", workflow: "data.yml", time: "11:15", days: [1, 2, 3, 4, 5, 6] },
   { app: "VakraX", workflow: "eod.yml", time: "19:00", days: [1, 2, 3, 4, 5] },
   // CPI: 12th at 4 PM, or the next working day.
   ...["16:05", "16:35"].map((time) => ({

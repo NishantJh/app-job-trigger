@@ -4,16 +4,18 @@ name: Start app jobs
 # out: it fetches only on release days, started by the Worker or its own timer.
 on:
   schedule:
-    - cron: "19 1 * * *"     # RBIRegHelper crawl, 06:49 IST daily
+    - cron: "51 0 * * *"     # india-open-data RBI mirror, 06:21 IST daily
+    - cron: "6 5 * * 1-6"    # india-open-data liquidity mirror, 10:36 IST Mon to Sat
+    - cron: "21 3 * * *"     # RBIRegHelper crawl, 08:51 IST daily, after the mirror
     - cron: "30 0 * * 1"     # FXForecaster refresh, Monday 06:00 IST
-    - cron: "17 5 * * 1-6"   # LiquidityLens data, 10:47 IST Mon to Sat
+    - cron: "46 5 * * 1-6"   # LiquidityLens data, 11:16 IST Mon to Sat, after the mirror
     - cron: "30 13 * * 1-5"  # VakraX end of day, 19:00 IST Mon to Fri
   workflow_dispatch:
     inputs:
       app:
         description: "Which app to start"
         type: choice
-        options: [all, RBIRegHelper, PricePulseIndia, FXForecaster, LiquidityLens, VakraX]
+        options: [all, india-open-data, RBIRegHelper, PricePulseIndia, FXForecaster, LiquidityLens, VakraX]
         default: all
 jobs:
   start:
@@ -28,14 +30,19 @@ jobs:
           start() { echo "Starting $1 ($2)"; gh api -X POST "repos/NishantJh/$1/actions/workflows/$2/dispatches" -f ref=main || failed=1; }
           failed=0
           case "$SCHEDULE" in
-            "19 1 * * *")    targets="RBIRegHelper" ;;
+            "51 0 * * *")    targets="RBIMirror" ;;
+            "6 5 * * 1-6")   targets="LiquidityMirror" ;;
+            "21 3 * * *")    targets="RBIRegHelper" ;;
             "30 0 * * 1")    targets="FXForecaster" ;;
-            "17 5 * * 1-6")  targets="LiquidityLens" ;;
+            "46 5 * * 1-6")  targets="LiquidityLens" ;;
             "30 13 * * 1-5") targets="VakraX" ;;
-            *) if [ "$APP" = "all" ]; then targets="RBIRegHelper PricePulseIndia FXForecaster LiquidityLens VakraX"; else targets="$APP"; fi ;;
+            *) if [ "$APP" = "all" ]; then targets="RBIMirror LiquidityMirror RBIRegHelper PricePulseIndia FXForecaster LiquidityLens VakraX"
+               elif [ "$APP" = "india-open-data" ]; then targets="RBIMirror LiquidityMirror"; else targets="$APP"; fi ;;
           esac
           for app in $targets; do
             case "$app" in
+              RBIMirror)       start india-open-data rbi-regs.yml ;;
+              LiquidityMirror) start india-open-data liquidity.yml ;;
               RBIRegHelper)    start RBIRegHelper crawl.yml ;;
               PricePulseIndia) start PricePulseIndia refresh-data.yml ;;
               FXForecaster)    start FXForecaster refresh.yml ;;

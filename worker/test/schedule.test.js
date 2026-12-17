@@ -12,8 +12,10 @@ test("slot reads India time and floors to 5 minutes", () => {
   assert.deepEqual(istSlot(ist(2026, 12, 17, 6, 52, 30)), { time: "06:50", day: 4, date: 17, month: 12 });
 });
 
-test("RBIRegHelper starts daily at 06:50", () => {
-  assert.deepEqual(names(ist(2026, 12, 20, 6, 50)), ["RBIRegHelper:"]); // Sunday
+test("RBI mirror starts daily at 06:20, RBIRegHelper after it at 08:50", () => {
+  assert.deepEqual(names(ist(2026, 12, 20, 6, 20)), ["india-open-data:"]); // Sunday
+  assert.deepEqual(names(ist(2026, 12, 20, 8, 50)), ["RBIRegHelper:"]);
+  assert.deepEqual(names(ist(2026, 12, 20, 6, 50)), []);
 });
 
 test("FXForecaster only on Monday 06:00", () => {
@@ -21,9 +23,11 @@ test("FXForecaster only on Monday 06:00", () => {
   assert.deepEqual(names(ist(2026, 12, 22, 6, 0)), []);
 });
 
-test("LiquidityLens skips Sunday, VakraX skips weekends", () => {
-  assert.deepEqual(names(ist(2026, 12, 19, 10, 50)), ["LiquidityLens:"]); // Saturday
-  assert.deepEqual(names(ist(2026, 12, 20, 10, 50)), []);
+test("Liquidity mirror and LiquidityLens skip Sunday, VakraX skips weekends", () => {
+  assert.deepEqual(names(ist(2026, 12, 19, 10, 35)), ["india-open-data:"]); // Saturday
+  assert.deepEqual(names(ist(2026, 12, 19, 11, 15)), ["LiquidityLens:"]);
+  assert.deepEqual(names(ist(2026, 12, 20, 10, 35)), []);
+  assert.deepEqual(names(ist(2026, 12, 20, 11, 15)), []);
   assert.deepEqual(names(ist(2026, 12, 18, 19, 0)), ["VakraX:"]); // Friday
   assert.deepEqual(names(ist(2026, 12, 19, 19, 0)), []);
 });
