@@ -45,7 +45,7 @@ jobs:
               LiquidityMirror) start india-open-data liquidity.yml ;;
               RBIRegHelper)    start RBIRegHelper crawl.yml ;;
               PricePulseIndia) start PricePulseIndia refresh-data.yml ;;
-              FXForecaster)    start FXForecaster refresh.yml ;;
+              FXForecaster)    start app-job-trigger fxforecaster.yml ;;
               LiquidityLens)   start LiquidityLens data.yml ;;
               VakraX)          start VakraX eod.yml ;;
             esac

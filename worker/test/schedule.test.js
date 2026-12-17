@@ -18,8 +18,11 @@ test("RBI mirror starts daily at 06:20, RBIRegHelper after it at 08:50", () => {
   assert.deepEqual(names(ist(2026, 12, 20, 6, 50)), []);
 });
 
-test("FXForecaster only on Monday 06:00", () => {
-  assert.deepEqual(names(ist(2026, 12, 21, 6, 0)), ["FXForecaster:"]);
+test("FXForecaster only on Monday 06:00, run in this repo", () => {
+  const [job] = dueJobs(ist(2026, 12, 21, 6, 0));
+  assert.deepEqual(names(ist(2026, 12, 21, 6, 0)), ["app-job-trigger:"]);
+  assert.equal(job.workflow, "fxforecaster.yml");
+  assert.deepEqual(job.inputs, { mode: "refresh" });
   assert.deepEqual(names(ist(2026, 12, 22, 6, 0)), []);
 });
 

@@ -1,0 +1,57 @@
+name: FXForecaster
+# Runs FXForecaster's jobs here, where Actions minutes are free, instead of in its private repo.
+# It checks out NishantJh/FXForecaster with FXF_TOKEN and runs its scripts/offsite.sh. No model
+# code lives in this repo. These logs are public, so the weekly refresh prints only a summary;
+# the backtest mode prints the model leaderboard for the branch it runs on.
+#
+# Secrets: FXF_TOKEN (fine-grained token, FXForecaster only, Contents read and write),
+# FRED_API_KEY, CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID.
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "refresh (weekly: models, publish, deploy), deploy, checks or backtest"
+        type: choice
+        options: [refresh, deploy, checks, backtest]
+        default: refresh
+      ref:
+        description: "FXForecaster branch to run on (checks and backtest)"
+        default: main
+      step:
+        description: "Months between forecast origins (1 = every month, slower)"
+        default: "3"
+
+concurrency:
+  group: fxforecaster-${{ inputs.mode }}-${{ inputs.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: Check the branch
+        # refresh and deploy publish to the live site, so they always run on main.
+        if: (inputs.mode == 'refresh' || inputs.mode == 'deploy') && inputs.ref != 'main'
+        run: echo "::error::${{ inputs.mode }} runs on main only." && exit 1
+      - uses: actions/checkout@v4
+        with:
+          repository: NishantJh/FXForecaster
+          ref: ${{ inputs.ref }}
+          token: ${{ secrets.FXF_TOKEN }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Run ${{ inputs.mode }}
+        env:
+          FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          STEP: ${{ inputs.step }}
+        run: bash scripts/offsite.sh "${{ inputs.mode }}"
