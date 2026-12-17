@@ -10,7 +10,7 @@ GitHub runs timed jobs hours late, so `worker/` holds a Cloudflare Worker that w
 | App | Workflow | When (IST) |
 |-|-|-|
 | RBIRegHelper | crawl.yml | 06:50 daily |
-| FXForecaster | refresh.yml | Monday 06:00 |
+| FXForecaster | fxforecaster.yml in this repo (mode refresh) | Monday 06:00 |
 | LiquidityLens | data.yml | 10:50, Monday to Saturday |
 | VakraX | eod.yml | 19:00, Monday to Friday |
 | PricePulseIndia | refresh-data.yml | CPI 16:05 and 16:35 on the 12th-15th; WPI 12:05 and 12:35 on the 14th-17th; Service PPI 12:05 and 12:35 on the 24th-27th of Feb, May, Aug, Nov. Its own check runs only on the release day. |
@@ -37,3 +37,32 @@ Change times in `worker/src/schedule.js`. Run the tests with `cd worker && npm t
 
 `.github/workflows/start-app-jobs.yml` still starts the jobs on GitHub's own timer until step 5.
 Run it by hand from the Actions tab to start one app or all of them.
+
+## FXForecaster runner
+
+FXForecaster's private repo ran out of Actions minutes, so its jobs run here, where public-repo
+minutes are free. `.github/workflows/fxforecaster.yml` checks out `NishantJh/FXForecaster` with a
+token and runs its `scripts/offsite.sh`. No model code is stored in this repo, but the run logs
+are public: the weekly refresh prints only a summary, and the `backtest` mode prints the model
+leaderboard.
+
+Modes (Actions tab > FXForecaster > Run workflow):
+
+- `refresh`: run every model on the latest data, publish to the `forecast-data` branch, deploy the site. The Worker starts it every Monday at 06:00 IST.
+- `deploy`: rebuild the site with the latest published forecasts, for example after a change to the page is merged.
+- `checks`: lint, unit tests, web build and browser tests for the branch in `ref`.
+- `backtest`: print the model leaderboard for the branch in `ref`.
+
+### Set up (once)
+
+1. Create a fine-grained token: GitHub > Settings > Developer settings > Fine-grained tokens >
+   Generate new token. Repository access: Only select repositories > `FXForecaster`.
+   Permissions: Contents, Read and write. Copy it.
+2. This repo > Settings > Secrets and variables > Actions > New repository secret, four times:
+   `FXF_TOKEN` (the token from step 1), and `FRED_API_KEY`, `CLOUDFLARE_API_TOKEN` and
+   `CLOUDFLARE_ACCOUNT_ID` with the same values as in FXForecaster's secrets.
+3. Add `app-job-trigger` to the repositories of the token in this repo's `APPS_TRIGGER_TOKEN`
+   secret and the Worker's `GH_TOKEN` (same token, Actions read and write), so they can start
+   this workflow.
+4. Run the workflow once by hand with mode `refresh` to check it end to end.
+

@@ -4,7 +4,8 @@
 
 export const JOBS = [
   { app: "RBIRegHelper", workflow: "crawl.yml", time: "06:50" },
-  { app: "FXForecaster", workflow: "refresh.yml", time: "06:00", days: [1] },
+  // FXForecaster runs in this public repo (free minutes); the workflow checks the private repo out.
+  { app: "app-job-trigger", workflow: "fxforecaster.yml", time: "06:00", days: [1], inputs: { mode: "refresh" } },
   { app: "LiquidityLens", workflow: "data.yml", time: "10:50", days: [1, 2, 3, 4, 5, 6] },
   { app: "VakraX", workflow: "eod.yml", time: "19:00", days: [1, 2, 3, 4, 5] },
   // CPI: 12th at 4 PM, or the next working day.
