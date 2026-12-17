@@ -1,0 +1,49 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+
+import { runSlot } from "../src/index.js";
+import { dueJobs, istSlot } from "../src/schedule.js";
+
+// IST wall time -> UTC epoch ms.
+const ist = (y, m, d, hh, mm, ss = 0) => Date.UTC(y, m - 1, d, hh, mm, ss) - 330 * 60 * 1000;
+const names = (ms) => dueJobs(ms).map((j) => `${j.app}:${j.inputs?.release ?? ""}`);
+
+test("slot reads India time and floors to 5 minutes", () => {
+  assert.deepEqual(istSlot(ist(2026, 12, 17, 6, 52, 30)), { time: "06:50", day: 4, date: 17, month: 12 });
+});
+
+test("RBIRegHelper starts daily at 06:50", () => {
+  assert.deepEqual(names(ist(2026, 12, 20, 6, 50)), ["RBIRegHelper:"]); // Sunday
+});
+
+test("FXForecaster only on Monday 06:00", () => {
+  assert.deepEqual(names(ist(2026, 12, 21, 6, 0)), ["FXForecaster:"]);
+  assert.deepEqual(names(ist(2026, 12, 22, 6, 0)), []);
+});
+
+test("LiquidityLens skips Sunday, VakraX skips weekends", () => {
+  assert.deepEqual(names(ist(2026, 12, 19, 10, 50)), ["LiquidityLens:"]); // Saturday
+  assert.deepEqual(names(ist(2026, 12, 20, 10, 50)), []);
+  assert.deepEqual(names(ist(2026, 12, 18, 19, 0)), ["VakraX:"]); // Friday
+  assert.deepEqual(names(ist(2026, 12, 19, 19, 0)), []);
+});
+
+test("PricePulseIndia only in its release windows, twice 30 minutes apart", () => {
+  assert.deepEqual(names(ist(2027, 1, 12, 16, 5)), ["PricePulseIndia:cpi"]);
+  assert.deepEqual(names(ist(2027, 1, 12, 16, 35)), ["PricePulseIndia:cpi"]);
+  assert.deepEqual(names(ist(2027, 1, 14, 12, 5)), ["PricePulseIndia:wpi"]);
+  assert.deepEqual(names(ist(2027, 2, 24, 12, 35)), ["PricePulseIndia:sppi"]);
+  assert.deepEqual(names(ist(2027, 1, 20, 12, 5)), []);
+  assert.deepEqual(names(ist(2027, 1, 24, 12, 5)), []); // not a Service PPI month
+});
+
+test("runSlot posts one dispatch per due job and reports GitHub errors", async () => {
+  const calls = [];
+  const ok = async (url, init) => (calls.push([url, JSON.parse(init.body)]), { status: 204 });
+  assert.equal(await runSlot(ist(2027, 1, 14, 12, 5), { GH_TOKEN: "t" }, ok), 1);
+  assert.match(calls[0][0], /PricePulseIndia\/actions\/workflows\/refresh-data\.yml\/dispatches$/);
+  assert.deepEqual(calls[0][1], { ref: "main", inputs: { release: "wpi" } });
+
+  const bad = async () => ({ status: 422, text: async () => "Unexpected inputs" });
+  await assert.rejects(runSlot(ist(2027, 1, 14, 12, 5), { GH_TOKEN: "t" }, bad), /422/);
+});

@@ -1,0 +1,61 @@
+// When each app's data job starts. Times are India time (IST, UTC+5:30), on the 5-minute grid
+// the Worker wakes on. days: 0 = Sunday ... 6 = Saturday. dates: days of the month. months: 1-12.
+// PricePulseIndia sends `release` so its own check skips slots that are not the release day.
+
+export const JOBS = [
+  { app: "RBIRegHelper", workflow: "crawl.yml", time: "06:50" },
+  { app: "FXForecaster", workflow: "refresh.yml", time: "06:00", days: [1] },
+  { app: "LiquidityLens", workflow: "data.yml", time: "10:50", days: [1, 2, 3, 4, 5, 6] },
+  { app: "VakraX", workflow: "eod.yml", time: "19:00", days: [1, 2, 3, 4, 5] },
+  // CPI: 12th at 4 PM, or the next working day.
+  ...["16:05", "16:35"].map((time) => ({
+    app: "PricePulseIndia",
+    workflow: "refresh-data.yml",
+    time,
+    dates: [12, 13, 14, 15],
+    inputs: { release: "cpi" },
+  })),
+  // WPI + Output PPI: 14th at 12 noon, or the next working day.
+  ...["12:05", "12:35"].map((time) => ({
+    app: "PricePulseIndia",
+    workflow: "refresh-data.yml",
+    time,
+    dates: [14, 15, 16, 17],
+    inputs: { release: "wpi" },
+  })),
+  // Service PPI: about the 24th to 26th of Feb, May, Aug and Nov, 12 noon.
+  ...["12:05", "12:35"].map((time) => ({
+    app: "PricePulseIndia",
+    workflow: "refresh-data.yml",
+    time,
+    dates: [24, 25, 26, 27],
+    months: [2, 5, 8, 11],
+    inputs: { release: "sppi" },
+  })),
+];
+
+const IST_OFFSET_MS = (5 * 60 + 30) * 60 * 1000;
+
+// India-time clock reading for a UTC instant, floored to the 5-minute slot.
+export function istSlot(epochMs) {
+  const ist = new Date(epochMs + IST_OFFSET_MS);
+  const minutes = Math.floor(ist.getUTCMinutes() / 5) * 5;
+  const pad = (n) => String(n).padStart(2, "0");
+  return {
+    time: `${pad(ist.getUTCHours())}:${pad(minutes)}`,
+    day: ist.getUTCDay(),
+    date: ist.getUTCDate(),
+    month: ist.getUTCMonth() + 1,
+  };
+}
+
+export function dueJobs(epochMs, jobs = JOBS) {
+  const now = istSlot(epochMs);
+  return jobs.filter(
+    (job) =>
+      job.time === now.time &&
+      (!job.days || job.days.includes(now.day)) &&
+      (!job.dates || job.dates.includes(now.date)) &&
+      (!job.months || job.months.includes(now.month)),
+  );
+}

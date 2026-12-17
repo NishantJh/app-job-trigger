@@ -1,8 +1,10 @@
 name: Start app jobs
+# Backup timer while the Cloudflare Worker in worker/ proves itself; remove the schedule
+# block once the Worker has started jobs on time for a few days. PricePulseIndia is left
+# out: it fetches only on release days, started by the Worker or its own timer.
 on:
   schedule:
     - cron: "19 1 * * *"     # RBIRegHelper crawl, 06:49 IST daily
-    - cron: "30 1 * * *"     # PricePulseIndia refresh, 07:00 IST daily
     - cron: "30 0 * * 1"     # FXForecaster refresh, Monday 06:00 IST
     - cron: "17 5 * * 1-6"   # LiquidityLens data, 10:47 IST Mon to Sat
     - cron: "30 13 * * 1-5"  # VakraX end of day, 19:00 IST Mon to Fri
@@ -27,7 +29,6 @@ jobs:
           failed=0
           case "$SCHEDULE" in
             "19 1 * * *")    targets="RBIRegHelper" ;;
-            "30 1 * * *")    targets="PricePulseIndia" ;;
             "30 0 * * 1")    targets="FXForecaster" ;;
             "17 5 * * 1-6")  targets="LiquidityLens" ;;
             "30 13 * * 1-5") targets="VakraX" ;;
