@@ -1,0 +1,86 @@
+name: VakraX
+# Runs VakraX's scheduled work here, where Actions minutes are free and no home runner is needed: it checks out
+# njtek/VakraX and runs its scripts/daily.sh. daily (19:00 IST Mon-Fri): fetch NSE and FRED data, export the JSON,
+# send the Telegram alert, upload to R2. weekly (09:00 IST Sunday): the Telegram digest. Nothing is published here:
+# NSE's data and the app's output go only to VakraX's R2 bucket. These logs are public, so VAKRAX_QUIET keeps the
+# market calls out of them.
+#
+# Secrets (all but the last are already here for the other apps): APPS_TRIGGER_ORG_TOKEN (the njtek token; it needs
+# Contents read on VakraX as well as Actions), CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID (R2 through wrangler;
+# Workers R2 Storage: Edit), FRED_API_KEY, TELEGRAM_BOT_TOKEN (same value as in VakraX).
+# On a pull request that changes this file it only checks that NSE's archive answers GitHub's runners.
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "daily (data, export, alert) or weekly (digest)"
+        type: choice
+        options: [daily, weekly]
+        default: daily
+  pull_request:
+    paths: [".github/workflows/vakrax.yml"]
+
+concurrency:
+  group: vakrax
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Does NSE's archive answer this runner?
+        run: |
+          ua="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/120 Safari/537.36"
+          d=20261218; dmy=18122026; bad=0
+          for u in \
+            "https://nsearchives.nseindia.com/content/indices/ind_close_all_${dmy}.csv" \
+            "https://nsearchives.nseindia.com/content/cm/BhavCopy_NSE_CM_0_0_0_${d}_F_0000.csv.zip" \
+            "https://nsearchives.nseindia.com/content/fo/BhavCopy_NSE_FO_0_0_0_${d}_F_0000.csv.zip" \
+            "https://nsearchives.nseindia.com/content/nsccl/fao_participant_oi_${dmy}.csv"; do
+            out=$(curl -s -o /dev/null -w "%{http_code} %{size_download}" -A "$ua" --max-time 60 "$u") || out="error"
+            echo "$out ${u##*/}"
+            case "$out" in 200\ *) ;; *) bad=1 ;; esac
+          done
+          [ "$bad" = 0 ] || { echo "::error::NSE's archive refused at least one file from GitHub's runner"; exit 1; }
+
+  run:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
+      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+      VAKRAX_URL: ${{ vars.VAKRAX_URL }}
+      VAKRAX_QUIET: "1"
+    steps:
+      - name: Check the secrets
+        env: { ORG_TOKEN: "${{ secrets.APPS_TRIGGER_ORG_TOKEN }}" }
+        run: |
+          for v in ORG_TOKEN CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID; do
+            [ -n "${!v}" ] || { echo "::error::The $v secret is missing (see the top of this file)."; exit 1; }
+          done
+          [ -n "$TELEGRAM_BOT_TOKEN" ] || echo "::warning::No TELEGRAM_BOT_TOKEN secret: the run goes on without alerts."
+      - uses: actions/checkout@v4
+        with:
+          repository: njtek/VakraX
+          token: ${{ secrets.APPS_TRIGGER_ORG_TOKEN }}
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - uses: actions/setup-node@v4
+        with: { node-version: "22" }
+      - run: pip install requests pandas numpy pyyaml && npm i -g wrangler@4 >/dev/null
+      - uses: actions/cache@v4
+        if: inputs.mode == 'daily'
+        with:
+          path: data/raw
+          key: vakrax-raw-${{ github.run_id }}
+          restore-keys: vakrax-raw-
+      - name: Run ${{ inputs.mode }}
+        run: scripts/daily.sh "${{ inputs.mode }}"

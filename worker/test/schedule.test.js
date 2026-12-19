@@ -26,17 +26,18 @@ test("FXForecaster only on Monday 06:00, run in this repo", () => {
   assert.deepEqual(names(ist(2026, 12, 22, 6, 0)), []);
 });
 
-test("Liquidity mirror and LiquidityLens skip Sunday, VakraX data then export on weekdays", () => {
+test("Liquidity mirror and LiquidityLens skip Sunday, VakraX daily on weekdays and digest on Sunday", () => {
   assert.deepEqual(names(ist(2026, 12, 19, 10, 35)), ["india-open-data:"]); // Saturday
   assert.deepEqual(names(ist(2026, 12, 19, 11, 15)), ["LiquidityLens:"]);
   assert.deepEqual(names(ist(2026, 12, 20, 10, 35)), []);
   assert.deepEqual(names(ist(2026, 12, 20, 11, 15)), []);
-  const [data] = dueJobs(ist(2026, 12, 18, 18, 45)); // Friday
-  assert.equal(data.workflow, "vakrax-data.yml");
-  assert.deepEqual(names(ist(2026, 12, 18, 18, 45)), ["app-job-trigger:"]);
-  assert.deepEqual(names(ist(2026, 12, 18, 19, 30)), ["VakraX:"]);
-  assert.deepEqual(names(ist(2026, 12, 19, 18, 45)), []);
-  assert.deepEqual(names(ist(2026, 12, 19, 19, 30)), []);
+  const [daily] = dueJobs(ist(2026, 12, 18, 19, 0)); // Friday
+  assert.equal(daily.workflow, "vakrax.yml");
+  assert.deepEqual(daily.inputs, { mode: "daily" });
+  assert.deepEqual(names(ist(2026, 12, 19, 19, 0)), []); // Saturday
+  const [weekly] = dueJobs(ist(2026, 12, 20, 9, 0)); // Sunday
+  assert.deepEqual(weekly.inputs, { mode: "weekly" });
+  assert.deepEqual(names(ist(2026, 12, 21, 9, 0)), []);
 });
 
 test("PricePulseIndia only in its release windows, twice 30 minutes apart", () => {
