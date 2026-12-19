@@ -1,6 +1,6 @@
 # app-job-trigger
 
-Starts the timed GitHub Actions data jobs of the app repos, and of the public india-open-data mirrors they read, with one token.
+Starts the timed GitHub Actions data jobs of the private app repos in the `njtek` org, and of the public india-open-data mirrors they read. A fine-grained token reaches one owner only, so there are two tokens: one owned by `NishantJh` for india-open-data and this repo, and one owned by `njtek` for the app repos.
 
 ## Cloudflare Worker (on-time starts)
 
@@ -26,9 +26,12 @@ Change times in `worker/src/schedule.js`. Run the tests with `cd worker && npm t
 2. Cloudflare dashboard > Workers & Pages > Create > Import a repository > pick
    `app-job-trigger`. Set **Root directory** to `worker` and keep the deploy command
    `npx wrangler deploy`. Deploy.
-3. The Worker's **Settings > Variables and Secrets** > Add > type **Secret**, name `GH_TOKEN`,
-   value: the same token as this repo's `APPS_TRIGGER_TOKEN` secret (it needs Actions read and
-   write on the five app repos and india-open-data). Save.
+3. The Worker's **Settings > Variables and Secrets** > Add > type **Secret**, twice:
+   - `GH_TOKEN`: the same token as this repo's `APPS_TRIGGER_TOKEN` secret. Owner `NishantJh`,
+     Actions read and write on india-open-data and app-job-trigger.
+   - `GH_ORG_TOKEN`: the same token as this repo's `APPS_TRIGGER_ORG_TOKEN` secret. Resource
+     owner `njtek`, Actions read and write on RBIRegHelper, LiquidityLens, PricePulseIndia,
+     FXForecaster and VakraX.
 4. Check the Worker's **Settings > Trigger events** shows `*/5 * * * *`. Starts appear under
    its logs and under each app's Actions tab.
 5. After a few days of on-time starts, delete the `schedule:` block in
@@ -43,7 +46,7 @@ Run it by hand from the Actions tab to start one app or all of them.
 ## FXForecaster runner
 
 FXForecaster's private repo ran out of Actions minutes, so its jobs run here, where public-repo
-minutes are free. `.github/workflows/fxforecaster.yml` checks out `NishantJh/FXForecaster` with a
+minutes are free. `.github/workflows/fxforecaster.yml` checks out `njtek/FXForecaster` with a
 token and runs its `scripts/offsite.sh`. No model code is stored in this repo, but the run logs
 are public: the weekly refresh prints only a summary, and the `backtest` mode prints the model
 leaderboard.
@@ -58,13 +61,13 @@ Modes (Actions tab > FXForecaster > Run workflow):
 ### Set up (once)
 
 1. Create a fine-grained token: GitHub > Settings > Developer settings > Fine-grained tokens >
-   Generate new token. Repository access: Only select repositories > `FXForecaster`.
+   Generate new token. Resource owner: `njtek`. Repository access: Only select repositories > `FXForecaster`.
    Permissions: Contents, Read and write. Copy it.
 2. This repo > Settings > Secrets and variables > Actions > New repository secret, four times:
    `FXF_TOKEN` (the token from step 1), and `FRED_API_KEY`, `CLOUDFLARE_API_TOKEN` and
    `CLOUDFLARE_ACCOUNT_ID` with the same values as in FXForecaster's secrets.
-3. Add `app-job-trigger` to the repositories of the token in this repo's `APPS_TRIGGER_TOKEN`
-   secret and the Worker's `GH_TOKEN` (same token, Actions read and write), so they can start
-   this workflow.
+3. Keep `app-job-trigger` in the repositories of the personal token in this repo's
+   `APPS_TRIGGER_TOKEN` secret and the Worker's `GH_TOKEN` (Actions read and write), so they can
+   start this workflow.
 4. Run the workflow once by hand with mode `refresh` to check it end to end.
 
