@@ -61,12 +61,10 @@ Modes (Actions tab > FXForecaster > Run workflow):
 
 ### Set up (once)
 
-1. Create a fine-grained token: GitHub > Settings > Developer settings > Fine-grained tokens >
-   Generate new token. Resource owner: `njtek`. Repository access: Only select repositories > `FXForecaster`.
-   Permissions: Contents, Read and write. Copy it.
-2. This repo > Settings > Secrets and variables > Actions > New repository secret, four times:
-   `FXF_TOKEN` (the token from step 1), and `FRED_API_KEY`, `CLOUDFLARE_API_TOKEN` and
-   `CLOUDFLARE_ACCOUNT_ID` with the same values as in FXForecaster's secrets.
+1. The njtek token in `APPS_TRIGGER_ORG_TOKEN` checks FXForecaster out: it needs Contents, Read and write, on top
+   of Actions (edit the token; no new one).
+2. This repo > Settings > Secrets and variables > Actions: `FRED_API_KEY`, `CLOUDFLARE_API_TOKEN` and
+   `CLOUDFLARE_ACCOUNT_ID`, with the same values as in FXForecaster's secrets.
 3. Keep `app-job-trigger` in the repositories of the personal token in this repo's
    `APPS_TRIGGER_TOKEN` secret and the Worker's `GH_TOKEN` (Actions read and write), so they can
    start this workflow.
@@ -81,8 +79,8 @@ market calls.
 
 ### Set up (once)
 
-1. Edit the njtek token in `APPS_TRIGGER_ORG_TOKEN` (GitHub > Settings > Developer settings > Fine-grained tokens):
-   add Repository permissions > Contents: Read-only, keeping VakraX in its repositories.
+1. The njtek token in `APPS_TRIGGER_ORG_TOKEN` checks VakraX out: it needs Contents (Read and write, as for
+   FXForecaster) on top of Actions, with VakraX in its repositories.
 2. This repo > Settings > Secrets and variables > Actions: add `TELEGRAM_BOT_TOKEN` (same value as in VakraX).
    `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` and `FRED_API_KEY` are already here; the Cloudflare token needs
    Workers R2 Storage: Edit, which the "Edit Cloudflare Workers" template has.
