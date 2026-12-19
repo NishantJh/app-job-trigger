@@ -9,13 +9,14 @@ on:
     - cron: "21 3 * * *"     # RBIRegHelper crawl, 08:51 IST daily, after the mirror
     - cron: "30 0 * * 1"     # FXForecaster refresh, Monday 06:00 IST
     - cron: "46 5 * * 1-6"   # LiquidityLens data, 11:16 IST Mon to Sat, after the mirror
-    - cron: "30 13 * * 1-5"  # VakraX end of day, 19:00 IST Mon to Fri
+    - cron: "16 13 * * 1-5"  # VakraX data (vakrax-data.yml here), 18:46 IST Mon to Fri
+    - cron: "1 14 * * 1-5"   # VakraX end of day, 19:31 IST Mon to Fri, after its data
   workflow_dispatch:
     inputs:
       app:
         description: "Which app to start"
         type: choice
-        options: [all, india-open-data, RBIRegHelper, PricePulseIndia, FXForecaster, LiquidityLens, VakraX]
+        options: [all, india-open-data, RBIRegHelper, PricePulseIndia, FXForecaster, LiquidityLens, VakraXData, VakraX]
         default: all
 jobs:
   start:
@@ -45,8 +46,9 @@ jobs:
             "21 3 * * *")    targets="RBIRegHelper" ;;
             "30 0 * * 1")    targets="FXForecaster" ;;
             "46 5 * * 1-6")  targets="LiquidityLens" ;;
-            "30 13 * * 1-5") targets="VakraX" ;;
-            *) if [ "$APP" = "all" ]; then targets="RBIMirror LiquidityMirror RBIRegHelper PricePulseIndia FXForecaster LiquidityLens VakraX"
+            "16 13 * * 1-5") targets="VakraXData" ;;
+            "1 14 * * 1-5")  targets="VakraX" ;;
+            *) if [ "$APP" = "all" ]; then targets="RBIMirror LiquidityMirror RBIRegHelper PricePulseIndia FXForecaster LiquidityLens VakraXData VakraX"
                elif [ "$APP" = "india-open-data" ]; then targets="RBIMirror LiquidityMirror"; else targets="$APP"; fi ;;
           esac
           for app in $targets; do
@@ -57,6 +59,7 @@ jobs:
               PricePulseIndia) start PricePulseIndia refresh-data.yml ;;
               FXForecaster)    start app-job-trigger fxforecaster.yml ;;
               LiquidityLens)   start LiquidityLens data.yml ;;
+              VakraXData)      start app-job-trigger vakrax-data.yml ;;
               VakraX)          start VakraX eod.yml ;;
             esac
           done

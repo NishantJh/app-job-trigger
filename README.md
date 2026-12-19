@@ -14,7 +14,8 @@ GitHub runs timed jobs hours late, so `worker/` holds a Cloudflare Worker that w
 | RBIRegHelper | crawl.yml | 08:50 daily, after the RBI mirror |
 | FXForecaster | fxforecaster.yml in this repo (mode refresh) | Monday 06:00 |
 | LiquidityLens | data.yml | 11:15, Monday to Saturday, after the liquidity mirror |
-| VakraX | eod.yml | 19:00, Monday to Friday |
+| VakraX | vakrax-data.yml in this repo (NSE and FRED fetch) | 18:45, Monday to Friday |
+| VakraX | eod.yml (export, after its data) | 19:30, Monday to Friday |
 | PricePulseIndia | refresh-data.yml | CPI 16:05 and 16:35 on the 12th-15th; WPI 12:05 and 12:35 on the 14th-17th; Service PPI 12:05 and 12:35 on the 24th-27th of Feb, May, Aug, Nov. Its own check runs only on the release day. |
 
 Change times in `worker/src/schedule.js`. Run the tests with `cd worker && npm test`.
@@ -71,3 +72,18 @@ Modes (Actions tab > FXForecaster > Run workflow):
    start this workflow.
 4. Run the workflow once by hand with mode `refresh` to check it end to end.
 
+## VakraX data runner
+
+VakraX's NSE and FRED fetches run here on GitHub's runners (free minutes), so they work when the home runner is off.
+`.github/workflows/vakrax-data.yml` checks out `njtek/VakraX` with a token, pulls its CSVs from its R2 bucket, runs
+its `scripts/fetch-data.sh` and pushes the CSVs back to R2. Nothing is published to this repo: NSE's data stays
+private to the app, and the logs show only counts and dates.
+
+### Set up (once)
+
+1. Create a fine-grained token: GitHub > Settings > Developer settings > Fine-grained tokens > Generate new token.
+   Resource owner: `njtek`. Repository access: Only select repositories > `VakraX`. Permissions: Contents, Read-only.
+2. This repo > Settings > Secrets and variables > Actions > New repository secret, five times: `VAKRAX_TOKEN` (the
+   token from step 1), and `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET` with the same values
+   as in VakraX's secrets. `FRED_API_KEY` is already here for FXForecaster.
+3. Run it once by hand: Actions > VakraX data > Run workflow.
