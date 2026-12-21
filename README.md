@@ -24,9 +24,9 @@ Change times in `worker/src/schedule.js`. Run the tests with `cd worker && npm t
 
 1. Merge PricePulseIndia's release-day PR first: the Worker sends it a `release` input that
    older versions of that workflow refuse.
-2. Cloudflare dashboard > Workers & Pages > Create > Import a repository > pick
-   `app-job-trigger`. Set **Root directory** to `worker` and keep the deploy command
-   `npx wrangler deploy`. Deploy.
+2. The **Deploy Worker** workflow deploys `worker/` with the `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`
+   org secrets on every merge that changes it; run it by hand from the Actions tab to redeploy. If the Worker
+   is also linked to this repo under its **Settings > Build**, disconnect that, so only one thing deploys it.
 3. The Worker's **Settings > Variables and Secrets** > Add > type **Secret**: `GH_ORG_TOKEN`, the same njtek token
    as the `APPS_TRIGGER_ORG_TOKEN` org secret (Actions and Contents read and write, all njtek repositories).
 4. Check the Worker's **Settings > Trigger events** shows `*/5 * * * *`. Starts appear under
