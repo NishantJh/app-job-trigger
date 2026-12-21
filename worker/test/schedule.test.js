@@ -60,17 +60,17 @@ test("runSlot posts one dispatch per due job and reports GitHub errors", async (
   await assert.rejects(runSlot(ist(2027, 1, 14, 12, 5), { GH_TOKEN: "t" }, bad), /422/);
 });
 
-test("private apps go to the njtek org with its token, public repos stay personal", async () => {
+test("every repo is in the njtek org and starts with the org token", async () => {
   const calls = [];
   const ok = async (url, init) => (calls.push([url, init.headers.Authorization]), { status: 204 });
-  const env = { GH_TOKEN: "personal", GH_ORG_TOKEN: "org" };
+  const env = { GH_ORG_TOKEN: "org" };
   await runSlot(ist(2026, 12, 20, 6, 20), env, ok); // RBI mirror
   await runSlot(ist(2026, 12, 20, 8, 50), env, ok); // RBIRegHelper
   await runSlot(ist(2026, 12, 21, 6, 0), env, ok); // FXForecaster, run in app-job-trigger
-  assert.match(calls[0][0], /repos\/NishantJh\/india-open-data\//);
-  assert.equal(calls[0][1], "Bearer personal");
+  assert.match(calls[0][0], /repos\/njtek\/india-open-data\//);
+  assert.equal(calls[0][1], "Bearer org");
   assert.match(calls[1][0], /repos\/njtek\/RBIRegHelper\//);
   assert.equal(calls[1][1], "Bearer org");
-  assert.match(calls[2][0], /repos\/NishantJh\/app-job-trigger\//);
-  assert.equal(calls[2][1], "Bearer personal");
+  assert.match(calls[2][0], /repos\/njtek\/app-job-trigger\//);
+  assert.equal(calls[2][1], "Bearer org");
 });

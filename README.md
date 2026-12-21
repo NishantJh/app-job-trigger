@@ -1,6 +1,6 @@
 # app-job-trigger
 
-Starts the timed GitHub Actions data jobs of the private app repos in the `njtek` org, and of the public india-open-data mirrors they read. A fine-grained token reaches one owner only, so there are two tokens: one owned by `NishantJh` for india-open-data and this repo, and one owned by `njtek` for the app repos.
+Starts the timed GitHub Actions data jobs of the apps in the `njtek` org, and of the public india-open-data mirrors they read. Every repo is in `njtek`, so one njtek token (Actions and Contents read and write, all repositories) starts and checks out all of them: the `APPS_TRIGGER_ORG_TOKEN` org secret here and the Worker's `GH_ORG_TOKEN`.
 
 ## Cloudflare Worker (on-time starts)
 
@@ -27,12 +27,8 @@ Change times in `worker/src/schedule.js`. Run the tests with `cd worker && npm t
 2. Cloudflare dashboard > Workers & Pages > Create > Import a repository > pick
    `app-job-trigger`. Set **Root directory** to `worker` and keep the deploy command
    `npx wrangler deploy`. Deploy.
-3. The Worker's **Settings > Variables and Secrets** > Add > type **Secret**, twice:
-   - `GH_TOKEN`: the same token as this repo's `APPS_TRIGGER_TOKEN` secret. Owner `NishantJh`,
-     Actions read and write on india-open-data and app-job-trigger.
-   - `GH_ORG_TOKEN`: the same token as this repo's `APPS_TRIGGER_ORG_TOKEN` secret. Resource
-     owner `njtek`, Actions read and write on RBIRegHelper, LiquidityLens, PricePulseIndia,
-     FXForecaster and VakraX.
+3. The Worker's **Settings > Variables and Secrets** > Add > type **Secret**: `GH_ORG_TOKEN`, the same njtek token
+   as the `APPS_TRIGGER_ORG_TOKEN` org secret (Actions and Contents read and write, all njtek repositories).
 4. Check the Worker's **Settings > Trigger events** shows `*/5 * * * *`. Starts appear under
    its logs and under each app's Actions tab.
 5. After a few days of on-time starts, delete the `schedule:` block in
@@ -65,10 +61,7 @@ Modes (Actions tab > FXForecaster > Run workflow):
    of Actions (edit the token; no new one).
 2. This repo > Settings > Secrets and variables > Actions: `FRED_API_KEY`, `CLOUDFLARE_API_TOKEN` and
    `CLOUDFLARE_ACCOUNT_ID`, with the same values as in FXForecaster's secrets.
-3. Keep `app-job-trigger` in the repositories of the personal token in this repo's
-   `APPS_TRIGGER_TOKEN` secret and the Worker's `GH_TOKEN` (Actions read and write), so they can
-   start this workflow.
-4. Run the workflow once by hand with mode `refresh` to check it end to end.
+3. Run the workflow once by hand with mode `refresh` to check it end to end.
 
 ## VakraX runner
 
@@ -81,7 +74,7 @@ market calls.
 
 1. The njtek token in `APPS_TRIGGER_ORG_TOKEN` checks VakraX out: it needs Contents (Read and write, as for
    FXForecaster) on top of Actions, with VakraX in its repositories.
-2. This repo > Settings > Secrets and variables > Actions: add `TELEGRAM_BOT_TOKEN` (same value as in VakraX).
-   `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` and `FRED_API_KEY` are already here; the Cloudflare token needs
-   Workers R2 Storage: Edit, which the "Edit Cloudflare Workers" template has.
+2. `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` and `FRED_API_KEY` (njtek org secrets) are all it needs; the
+   Cloudflare token needs Workers R2 Storage: Edit, which the "Edit Cloudflare Workers" template has. The Telegram
+   bot token stays in VakraX: alerts go to R2's `outbox/` and the VakraX bot Worker sends them.
 3. Run it once by hand: Actions > VakraX > Run workflow (mode daily).

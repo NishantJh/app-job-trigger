@@ -24,18 +24,13 @@ jobs:
     steps:
       - name: Start the app workflows
         env:
-          # A fine-grained token reaches one owner only: the personal one for the public repos
-          # here, the njtek org one for the private apps that moved there.
-          PERSONAL_TOKEN: ${{ secrets.APPS_TRIGGER_TOKEN }}
+          # Every repo is in the njtek org: one org token starts them all.
           ORG_TOKEN: ${{ secrets.APPS_TRIGGER_ORG_TOKEN }}
           SCHEDULE: ${{ github.event.schedule }}
           APP: ${{ inputs.app }}
         run: |
           start() {
-            case "$1" in
-              india-open-data|app-job-trigger) owner=NishantJh; token=$PERSONAL_TOKEN ;;
-              *) owner=njtek; token=$ORG_TOKEN ;;
-            esac
+            owner=njtek; token=$ORG_TOKEN
             echo "Starting $owner/$1 ($2${3:+, $3})"
             # Optional third argument: one workflow input as name=value.
             GH_TOKEN=$token gh api -X POST "repos/$owner/$1/actions/workflows/$2/dispatches" -f ref=main \
