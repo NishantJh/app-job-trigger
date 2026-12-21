@@ -7,7 +7,7 @@ name: VakraX
 #
 # Secrets (all but the last are already here for the other apps): APPS_TRIGGER_ORG_TOKEN (the njtek token; it needs
 # Contents read on VakraX as well as Actions), CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID (R2 through wrangler;
-# Workers R2 Storage: Edit), FRED_API_KEY. The Telegram bot token stays in VakraX: alerts are left in R2's outbox/
+# Workers R2 Storage: Edit), FRED_API_KEY, LIQUIDITYLENS_DATABASE_URL (optional, read-only Neon string). The Telegram bot token stays in VakraX: alerts are left in R2's outbox/
 # and the VakraX bot Worker sends them.
 # On a pull request that changes this file it only checks that NSE's archive answers GitHub's runners.
 on:
@@ -57,6 +57,8 @@ jobs:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
+      # LiquidityLens's forecast for VakraX's liquidity card (optional; without it the card shows no forecast)
+      LIQUIDITYLENS_DATABASE_URL: ${{ secrets.LIQUIDITYLENS_DATABASE_URL }}
       VAKRAX_URL: ${{ vars.VAKRAX_URL }}
       VAKRAX_QUIET: "1"
     steps:
