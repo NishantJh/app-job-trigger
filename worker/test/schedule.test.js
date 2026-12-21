@@ -26,13 +26,18 @@ test("FXForecaster only on Monday 06:00, run in this repo", () => {
   assert.deepEqual(names(ist(2026, 12, 22, 6, 0)), []);
 });
 
-test("Liquidity mirror and LiquidityLens skip Sunday, VakraX skips weekends", () => {
+test("Liquidity mirror and LiquidityLens skip Sunday, VakraX daily on weekdays and digest on Sunday", () => {
   assert.deepEqual(names(ist(2026, 12, 19, 10, 35)), ["india-open-data:"]); // Saturday
   assert.deepEqual(names(ist(2026, 12, 19, 11, 15)), ["LiquidityLens:"]);
   assert.deepEqual(names(ist(2026, 12, 20, 10, 35)), []);
   assert.deepEqual(names(ist(2026, 12, 20, 11, 15)), []);
-  assert.deepEqual(names(ist(2026, 12, 18, 19, 0)), ["VakraX:"]); // Friday
-  assert.deepEqual(names(ist(2026, 12, 19, 19, 0)), []);
+  const [daily] = dueJobs(ist(2026, 12, 18, 19, 0)); // Friday
+  assert.equal(daily.workflow, "vakrax.yml");
+  assert.deepEqual(daily.inputs, { mode: "daily" });
+  assert.deepEqual(names(ist(2026, 12, 19, 19, 0)), []); // Saturday
+  const [weekly] = dueJobs(ist(2026, 12, 20, 9, 0)); // Sunday
+  assert.deepEqual(weekly.inputs, { mode: "weekly" });
+  assert.deepEqual(names(ist(2026, 12, 21, 9, 0)), []);
 });
 
 test("PricePulseIndia only in its release windows, twice 30 minutes apart", () => {
@@ -55,17 +60,17 @@ test("runSlot posts one dispatch per due job and reports GitHub errors", async (
   await assert.rejects(runSlot(ist(2027, 1, 14, 12, 5), { GH_TOKEN: "t" }, bad), /422/);
 });
 
-test("private apps go to the njtek org with its token, public repos stay personal", async () => {
+test("every repo is in the njtek org and starts with the org token", async () => {
   const calls = [];
   const ok = async (url, init) => (calls.push([url, init.headers.Authorization]), { status: 204 });
-  const env = { GH_TOKEN: "personal", GH_ORG_TOKEN: "org" };
+  const env = { GH_ORG_TOKEN: "org" };
   await runSlot(ist(2026, 12, 20, 6, 20), env, ok); // RBI mirror
   await runSlot(ist(2026, 12, 20, 8, 50), env, ok); // RBIRegHelper
   await runSlot(ist(2026, 12, 21, 6, 0), env, ok); // FXForecaster, run in app-job-trigger
-  assert.match(calls[0][0], /repos\/NishantJh\/india-open-data\//);
-  assert.equal(calls[0][1], "Bearer personal");
+  assert.match(calls[0][0], /repos\/njtek\/india-open-data\//);
+  assert.equal(calls[0][1], "Bearer org");
   assert.match(calls[1][0], /repos\/njtek\/RBIRegHelper\//);
   assert.equal(calls[1][1], "Bearer org");
-  assert.match(calls[2][0], /repos\/NishantJh\/app-job-trigger\//);
-  assert.equal(calls[2][1], "Bearer personal");
+  assert.match(calls[2][0], /repos\/njtek\/app-job-trigger\//);
+  assert.equal(calls[2][1], "Bearer org");
 });

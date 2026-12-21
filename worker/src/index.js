@@ -1,17 +1,14 @@
 import { dueJobs } from "./schedule.js";
 
-// The private apps moved to the njtek org; the public repos stay in the personal account.
-// A fine-grained token reaches one owner only, so each owner has its own token.
-const PERSONAL_OWNER = "NishantJh";
-const ORG_OWNER = "njtek";
-const PERSONAL_REPOS = new Set(["india-open-data", "app-job-trigger"]);
+// Every repo, public and private, is in the njtek org, so one org token (GH_ORG_TOKEN) starts them all.
+const OWNER = "njtek";
 
-export function ownerFor(app) {
-  return PERSONAL_REPOS.has(app) ? PERSONAL_OWNER : ORG_OWNER;
+export function ownerFor() {
+  return OWNER;
 }
 
-export function tokenFor(app, env) {
-  return PERSONAL_REPOS.has(app) ? env.GH_TOKEN : env.GH_ORG_TOKEN;
+export function tokenFor(_app, env) {
+  return env.GH_ORG_TOKEN;
 }
 
 export async function startJob(job, token, fetchImpl = fetch) {

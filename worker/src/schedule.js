@@ -10,7 +10,9 @@ export const JOBS = [
   // FXForecaster runs in this public repo (free minutes); the workflow checks the private repo out.
   { app: "app-job-trigger", workflow: "fxforecaster.yml", time: "06:00", days: [1], inputs: { mode: "refresh" } },
   { app: "LiquidityLens", workflow: "data.yml", time: "11:15", days: [1, 2, 3, 4, 5, 6] },
-  { app: "VakraX", workflow: "eod.yml", time: "19:00", days: [1, 2, 3, 4, 5] },
+  // VakraX runs in this public repo too (free minutes, no home runner): the daily run, then Sunday's digest.
+  { app: "app-job-trigger", workflow: "vakrax.yml", time: "19:00", days: [1, 2, 3, 4, 5], inputs: { mode: "daily" } },
+  { app: "app-job-trigger", workflow: "vakrax.yml", time: "09:00", days: [0], inputs: { mode: "weekly" } },
   // CPI: 12th at 4 PM, or the next working day.
   ...["16:05", "16:35"].map((time) => ({
     app: "PricePulseIndia",

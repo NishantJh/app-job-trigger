@@ -9,13 +9,14 @@ on:
     - cron: "21 3 * * *"     # RBIRegHelper crawl, 08:51 IST daily, after the mirror
     - cron: "30 0 * * 1"     # FXForecaster refresh, Monday 06:00 IST
     - cron: "46 5 * * 1-6"   # LiquidityLens data, 11:16 IST Mon to Sat, after the mirror
-    - cron: "30 13 * * 1-5"  # VakraX end of day, 19:00 IST Mon to Fri
+    - cron: "31 13 * * 1-5"  # VakraX daily (vakrax.yml here), 19:01 IST Mon to Fri
+    - cron: "31 3 * * 0"     # VakraX Sunday digest (vakrax.yml here), 09:01 IST
   workflow_dispatch:
     inputs:
       app:
         description: "Which app to start"
         type: choice
-        options: [all, india-open-data, RBIRegHelper, PricePulseIndia, FXForecaster, LiquidityLens, VakraX]
+        options: [all, india-open-data, RBIRegHelper, PricePulseIndia, FXForecaster, LiquidityLens, VakraX, VakraXWeekly]
         default: all
 jobs:
   start:
@@ -23,20 +24,17 @@ jobs:
     steps:
       - name: Start the app workflows
         env:
-          # A fine-grained token reaches one owner only: the personal one for the public repos
-          # here, the njtek org one for the private apps that moved there.
-          PERSONAL_TOKEN: ${{ secrets.APPS_TRIGGER_TOKEN }}
+          # Every repo is in the njtek org: one org token starts them all.
           ORG_TOKEN: ${{ secrets.APPS_TRIGGER_ORG_TOKEN }}
           SCHEDULE: ${{ github.event.schedule }}
           APP: ${{ inputs.app }}
         run: |
           start() {
-            case "$1" in
-              india-open-data|app-job-trigger) owner=NishantJh; token=$PERSONAL_TOKEN ;;
-              *) owner=njtek; token=$ORG_TOKEN ;;
-            esac
-            echo "Starting $owner/$1 ($2)"
-            GH_TOKEN=$token gh api -X POST "repos/$owner/$1/actions/workflows/$2/dispatches" -f ref=main || failed=1
+            owner=njtek; token=$ORG_TOKEN
+            echo "Starting $owner/$1 ($2${3:+, $3})"
+            # Optional third argument: one workflow input as name=value.
+            GH_TOKEN=$token gh api -X POST "repos/$owner/$1/actions/workflows/$2/dispatches" -f ref=main \
+              ${3:+-f "inputs[${3%%=*}]=${3#*=}"} || failed=1
           }
           failed=0
           case "$SCHEDULE" in
@@ -45,7 +43,8 @@ jobs:
             "21 3 * * *")    targets="RBIRegHelper" ;;
             "30 0 * * 1")    targets="FXForecaster" ;;
             "46 5 * * 1-6")  targets="LiquidityLens" ;;
-            "30 13 * * 1-5") targets="VakraX" ;;
+            "31 13 * * 1-5") targets="VakraX" ;;
+            "31 3 * * 0")    targets="VakraXWeekly" ;;
             *) if [ "$APP" = "all" ]; then targets="RBIMirror LiquidityMirror RBIRegHelper PricePulseIndia FXForecaster LiquidityLens VakraX"
                elif [ "$APP" = "india-open-data" ]; then targets="RBIMirror LiquidityMirror"; else targets="$APP"; fi ;;
           esac
@@ -57,7 +56,8 @@ jobs:
               PricePulseIndia) start PricePulseIndia refresh-data.yml ;;
               FXForecaster)    start app-job-trigger fxforecaster.yml ;;
               LiquidityLens)   start LiquidityLens data.yml ;;
-              VakraX)          start VakraX eod.yml ;;
+              VakraX)          start app-job-trigger vakrax.yml mode=daily ;;
+              VakraXWeekly)    start app-job-trigger vakrax.yml mode=weekly ;;
             esac
           done
           exit $failed
