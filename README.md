@@ -14,7 +14,7 @@ GitHub runs timed jobs hours late, so `worker/` holds a Cloudflare Worker that w
 | RBIRegHelper | crawl.yml | 08:50 daily, after the RBI mirror |
 | FXForecaster | fxforecaster.yml in this repo (mode refresh) | Monday 06:00 |
 | LiquidityLens | data.yml | 11:15, Monday to Saturday, after the liquidity mirror |
-| VakraX | vakrax.yml in this repo (mode daily: data, export, alert) | 19:00, Monday to Friday |
+| VakraX | vakrax.yml in this repo (mode daily: data, export, alert) | 19:00 and 23:45, Monday to Friday; the late run picks up files NSE posts after 19:00 |
 | VakraX | vakrax.yml in this repo (mode weekly: Telegram digest) | 09:00 Sunday |
 | PricePulseIndia | refresh-data.yml | CPI 16:05 and 16:35 on the 12th-15th; WPI 12:05 and 12:35 on the 14th-17th; Service PPI 12:05 and 12:35 on the 24th-27th of Feb, May, Aug, Nov. Its own check runs only on the release day. |
 

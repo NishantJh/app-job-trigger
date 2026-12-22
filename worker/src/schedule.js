@@ -12,6 +12,9 @@ export const JOBS = [
   { app: "LiquidityLens", workflow: "data.yml", time: "11:15", days: [1, 2, 3, 4, 5, 6] },
   // VakraX runs in this public repo too (free minutes, no home runner): the daily run, then Sunday's digest.
   { app: "app-job-trigger", workflow: "vakrax.yml", time: "19:00", days: [1, 2, 3, 4, 5], inputs: { mode: "daily" } },
+  // NSE posts its F&O and participant files anywhere from 18:20 to 19:50, and stamps the index closes 23:20, so a second
+  // run the same night picks up what the 19:00 run could not get. A session's Telegram alert still goes out only once.
+  { app: "app-job-trigger", workflow: "vakrax.yml", time: "23:45", days: [1, 2, 3, 4, 5], inputs: { mode: "daily" } },
   { app: "app-job-trigger", workflow: "vakrax.yml", time: "09:00", days: [0], inputs: { mode: "weekly" } },
   // CPI: 12th at 4 PM, or the next working day.
   ...["16:05", "16:35"].map((time) => ({
