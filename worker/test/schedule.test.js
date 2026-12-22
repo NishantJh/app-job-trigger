@@ -34,7 +34,11 @@ test("Liquidity mirror and LiquidityLens skip Sunday, VakraX daily on weekdays a
   const [daily] = dueJobs(ist(2026, 12, 18, 19, 0)); // Friday
   assert.equal(daily.workflow, "vakrax.yml");
   assert.deepEqual(daily.inputs, { mode: "daily" });
+  const [late] = dueJobs(ist(2026, 12, 18, 23, 45)); // the same night, for files NSE posts late
+  assert.equal(late.workflow, "vakrax.yml");
+  assert.deepEqual(late.inputs, { mode: "daily" });
   assert.deepEqual(names(ist(2026, 12, 19, 19, 0)), []); // Saturday
+  assert.deepEqual(names(ist(2026, 12, 19, 23, 45)), []);
   const [weekly] = dueJobs(ist(2026, 12, 20, 9, 0)); // Sunday
   assert.deepEqual(weekly.inputs, { mode: "weekly" });
   assert.deepEqual(names(ist(2026, 12, 21, 9, 0)), []);
