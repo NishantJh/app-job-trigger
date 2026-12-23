@@ -7,7 +7,7 @@ on:
     - cron: "51 0 * * *"     # india-open-data RBI mirror, 06:21 IST daily
     - cron: "6 5 * * 1-6"    # india-open-data liquidity mirror, 10:36 IST Mon to Sat
     - cron: "21 3 * * *"     # RBIRegHelper crawl, 08:51 IST daily, after the mirror
-    - cron: "30 0 * * 1"     # FXForecaster refresh, Monday 06:00 IST
+    - cron: "30 0 * * *"     # FXForecaster refresh, 06:00 IST daily
     - cron: "46 5 * * 1-6"   # LiquidityLens data, 11:16 IST Mon to Sat, after the mirror
     - cron: "31 13 * * 1-5"  # VakraX daily (vakrax.yml here), 19:01 IST Mon to Fri
     - cron: "31 3 * * 0"     # VakraX Sunday digest (vakrax.yml here), 09:01 IST
@@ -41,7 +41,7 @@ jobs:
             "51 0 * * *")    targets="RBIMirror" ;;
             "6 5 * * 1-6")   targets="LiquidityMirror" ;;
             "21 3 * * *")    targets="RBIRegHelper" ;;
-            "30 0 * * 1")    targets="FXForecaster" ;;
+            "30 0 * * *")    targets="FXForecaster" ;;
             "46 5 * * 1-6")  targets="LiquidityLens" ;;
             "31 13 * * 1-5") targets="VakraX" ;;
             "31 3 * * 0")    targets="VakraXWeekly" ;;

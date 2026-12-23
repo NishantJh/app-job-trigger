@@ -1,7 +1,7 @@
 name: FXForecaster
 # Runs FXForecaster's jobs here, where Actions minutes are free, instead of in its private repo.
 # It checks out njtek/FXForecaster with the njtek token and runs its scripts/offsite.sh. No model
-# code lives in this repo. These logs are public, so the weekly refresh prints only a summary;
+# code lives in this repo. These logs are public, so the daily refresh prints only a summary;
 # the backtest mode prints the model leaderboard for the branch it runs on.
 #
 # Secrets: APPS_TRIGGER_ORG_TOKEN (the njtek token: Actions and Contents read and write on the app repos),
@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: "refresh (weekly: models, publish, deploy), deploy, checks or backtest"
+        description: "refresh (daily: models, publish, deploy), deploy, checks or backtest"
         type: choice
         options: [refresh, deploy, checks, backtest]
         default: refresh
