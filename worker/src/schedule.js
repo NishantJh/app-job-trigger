@@ -6,10 +6,14 @@ export const JOBS = [
   // The public india-open-data mirrors read RBI first (free minutes); the private apps read the mirror after.
   { app: "india-open-data", workflow: "rbi-regs.yml", time: "06:20" },
   { app: "india-open-data", workflow: "liquidity.yml", time: "10:35", days: [1, 2, 3, 4, 5, 6] },
-  { app: "RBIRegHelper", workflow: "crawl.yml", time: "08:50" },
+  // RBIRegHelper and LiquidityLens run in this public repo too (free minutes, no home runner), each with a backup
+  // run that does nothing if the morning run worked.
+  { app: "app-job-trigger", workflow: "rbireghelper.yml", time: "08:50" },
+  { app: "app-job-trigger", workflow: "rbireghelper.yml", time: "14:15", inputs: { backup: "true" } },
   // FXForecaster runs in this public repo (free minutes); the workflow checks the private repo out.
   { app: "app-job-trigger", workflow: "fxforecaster.yml", time: "06:00", inputs: { mode: "refresh" } },
-  { app: "LiquidityLens", workflow: "data.yml", time: "11:15", days: [1, 2, 3, 4, 5, 6] },
+  { app: "app-job-trigger", workflow: "liquiditylens.yml", time: "11:15", days: [1, 2, 3, 4, 5, 6] },
+  { app: "app-job-trigger", workflow: "liquiditylens.yml", time: "13:20", days: [1, 2, 3, 4, 5, 6], inputs: { backup: "true" } },
   // VakraX runs in this public repo too (free minutes, no home runner): the daily run, then Sunday's digest.
   { app: "app-job-trigger", workflow: "vakrax.yml", time: "19:00", days: [1, 2, 3, 4, 5], inputs: { mode: "daily" } },
   // NSE posts its F&O and participant files anywhere from 18:20 to 19:50, and stamps the index closes 23:20, so a second
