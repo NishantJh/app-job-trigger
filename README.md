@@ -11,9 +11,9 @@ GitHub runs timed jobs hours late, so `worker/` holds a Cloudflare Worker that w
 |-|-|-|
 | india-open-data | rbi-regs.yml | 06:20 daily |
 | india-open-data | liquidity.yml | 10:35, Monday to Saturday |
-| RBIRegHelper | crawl.yml | 08:50 daily, after the RBI mirror |
+| RBIRegHelper | rbireghelper.yml in this repo | 08:50 daily, after the RBI mirror; backup 14:15 |
 | FXForecaster | fxforecaster.yml in this repo (mode refresh) | Monday 06:00 |
-| LiquidityLens | data.yml | 11:15, Monday to Saturday, after the liquidity mirror |
+| LiquidityLens | liquiditylens.yml in this repo | 11:15, Monday to Saturday, after the liquidity mirror; backup 13:20 |
 | VakraX | vakrax.yml in this repo (mode daily: data, export, alert) | 19:00 and 23:45, Monday to Friday; the late run picks up files NSE posts after 19:00 |
 | VakraX | vakrax.yml in this repo (mode weekly: Telegram digest) | 09:00 Sunday |
 | PricePulseIndia | refresh-data.yml | CPI 16:05 and 16:35 on the 12th-15th; WPI 12:05 and 12:35 on the 14th-17th; Service PPI 12:05 and 12:35 on the 24th-27th of Feb, May, Aug, Nov. Its own check runs only on the release day. |
@@ -78,3 +78,21 @@ market calls.
    Cloudflare token needs Workers R2 Storage: Edit, which the "Edit Cloudflare Workers" template has. The Telegram
    bot token stays in VakraX: alerts go to R2's `outbox/` and the VakraX bot Worker sends them.
 3. Run it once by hand: Actions > VakraX > Run workflow (mode daily).
+
+## LiquidityLens and RBIRegHelper runners
+
+Their daily data jobs ran on the home runner; they now run here on GitHub's runners (free minutes), so they work
+when the home PC is off. `.github/workflows/liquiditylens.yml` and `rbireghelper.yml` check out the private repo
+and read RBI only through the public india-open-data mirror, because RBI refuses GitHub's runners (HTTP 418). Each
+has a backup run (`backup` input) that does nothing if the morning run worked, and otherwise uses the mirror's newest
+copy. The LiquidityLens job keeps its forecast out of the public logs (no step summary, no artifact).
+
+### Set up (once)
+
+1. The njtek token in `APPS_TRIGGER_ORG_TOKEN` needs Contents read on LiquidityLens and RBIRegHelper.
+2. This repo > Settings > Secrets and variables > Actions, with the same values as in each app's own secrets:
+   `LIQUIDITYLENS_WRITE_DATABASE_URL` (LiquidityLens's `DATABASE_URL`, with write access; the existing
+   `LIQUIDITYLENS_DATABASE_URL` stays VakraX's read-only string), `RBIREGHELPER_DATABASE_URL`,
+   `RBIREGHELPER_MEGA_USER` and `RBIREGHELPER_MEGA_PASS`.
+3. Run each once by hand from the Actions tab, then merge the PRs in LiquidityLens and RBIRegHelper that drop
+   their own home-runner timers. One-off runs (backfills, reading RBI directly) stay manual runs there.

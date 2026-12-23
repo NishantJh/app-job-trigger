@@ -1,0 +1,132 @@
+name: RBIRegHelper
+# Runs RBIRegHelper's daily crawl here on GitHub's runners (free minutes), so it never needs the home runner.
+# It checks out njtek/RBIRegHelper with the njtek token, reads RBI's pages from the public india-open-data
+# mirror, saves new rules to the Neon database and sends the original pages to MEGA.
+# RBI refuses GitHub's runners (HTTP 418), so this job never reads RBI itself: if the mirror has no clean run
+# today, the morning run stops and the backup run uses the mirror's newest pages. One-off work (a year's
+# backfill, reading RBI directly) stays a manual run of crawl.yml in RBIRegHelper.
+#
+# Secrets: APPS_TRIGGER_ORG_TOKEN (the njtek token; Contents read on RBIRegHelper as well as Actions),
+# RBIREGHELPER_DATABASE_URL, RBIREGHELPER_MEGA_USER and RBIREGHELPER_MEGA_PASS (the same values as
+# DATABASE_URL, MEGA_USER and MEGA_PASS in RBIRegHelper). Without the MEGA secrets the crawl keeps only the text.
+on:
+  workflow_dispatch:
+    inputs:
+      backup:
+        description: "Backup run: skip if today's crawl already worked, else use the mirror's newest pages"
+        type: boolean
+        default: false
+      docs:
+        description: "Most documents to fetch per list in this run"
+        default: "200"
+
+concurrency:
+  group: rbireghelper
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  actions: read   # the backup run looks up whether today's crawl already worked
+
+jobs:
+  crawl:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      DATABASE_URL: ${{ secrets.RBIREGHELPER_DATABASE_URL }}
+      MEGA_USER: ${{ secrets.RBIREGHELPER_MEGA_USER }}
+      MEGA_PASS: ${{ secrets.RBIREGHELPER_MEGA_PASS }}
+      DOCS: ${{ inputs.docs || '200' }}
+      BACKUP: ${{ inputs.backup }}
+    steps:
+      - name: Skip the backup run if today's crawl already worked
+        id: today
+        if: ${{ inputs.backup }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          done=$(gh api "repos/${{ github.repository }}/actions/workflows/rbireghelper.yml/runs?status=success&created=>=$(date -u +%F)" --jq '.total_count')
+          echo "Successful crawls today: $done"
+          if [ "$done" != "0" ]; then echo "skip=true" >> "$GITHUB_OUTPUT"; fi
+      - name: Check the secrets
+        if: steps.today.outputs.skip != 'true'
+        env: { ORG_TOKEN: "${{ secrets.APPS_TRIGGER_ORG_TOKEN }}" }
+        run: |
+          for v in ORG_TOKEN DATABASE_URL; do
+            [ -n "${!v}" ] || { echo "::error::The secret behind $v is missing (see the top of this file)."; exit 1; }
+          done
+      - uses: actions/checkout@v4
+        if: steps.today.outputs.skip != 'true'
+        with:
+          repository: njtek/RBIRegHelper
+          token: ${{ secrets.APPS_TRIGGER_ORG_TOKEN }}
+      - uses: actions/setup-python@v5
+        if: steps.today.outputs.skip != 'true'
+        with:
+          python-version-file: .python-version
+      - if: steps.today.outputs.skip != 'true'
+        run: pip install -e .
+      - name: Read pages from the mirror
+        if: steps.today.outputs.skip != 'true'
+        run: |
+          if ! python -m rbireghelper.mirror --check; then
+            if [ "$BACKUP" != "true" ]; then
+              echo "::error::The mirror has no clean run today; the 14:15 IST backup run uses its newest pages."
+              exit 1
+            fi
+            echo "::warning::The mirror has no clean run today; using its newest pages."
+          fi
+          echo "RBIREGHELPER_MIRROR=1" >> "$GITHUB_ENV"
+      - name: Prepare the database
+        if: steps.today.outputs.skip != 'true'
+        run: python -m rbireghelper.crawl --init-db
+      - name: Set up MEGA
+        if: steps.today.outputs.skip != 'true' && env.MEGA_USER != ''
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/rclone.zip" https://downloads.rclone.org/rclone-current-linux-amd64.zip
+          python -m zipfile -e "$RUNNER_TEMP/rclone.zip" "$RUNNER_TEMP/rclone"
+          mkdir -p "$HOME/.local/bin"
+          install -m 755 "$RUNNER_TEMP"/rclone/rclone-*-linux-amd64/rclone "$HOME/.local/bin/rclone"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          export PATH="$HOME/.local/bin:$PATH"
+          rclone version | head -1
+          obscured="$(rclone obscure "$MEGA_PASS")"
+          echo "::add-mask::$obscured"
+          {
+            echo "RBIREGHELPER_ARCHIVE=mega"
+            echo "RCLONE_CONFIG_MEGA_TYPE=mega"
+            echo "RCLONE_CONFIG_MEGA_USER=$MEGA_USER"
+            echo "RCLONE_CONFIG_MEGA_PASS=$obscured"
+          } >> "$GITHUB_ENV"
+      - name: Daily run
+        if: steps.today.outputs.skip != 'true'
+        run: |
+          set +e
+          status=0
+          # This year first; once a year is complete, the same budget moves on to older years, down to 2016.
+          python -m rbireghelper.crawl --back-to 2016 --save --docs "$DOCS" || status=1
+          for list in drafts draft_directions_by_entity faqs; do
+            python -m rbireghelper.crawl --list "$list" --save --skip-saved --docs "$DOCS" || status=1
+          done
+          # Master Directions change in place: every day, read new ones and those with a new date on the list.
+          for group in 403 419; do
+            python -m rbireghelper.crawl --group "$group" --save --skip-saved --docs 200 || status=1
+          done
+          # The withdrawn list and moved-text matching change slowly: Sundays only.
+          if [ "$(date -u +%u)" = "7" ]; then
+            python -m rbireghelper.crawl --list withdrawn_circulars --save || status=1
+            python -m rbireghelper.crawl --map-moves || status=1
+          fi
+          # Drafts whose final direction or guideline is now saved show as finalised.
+          python -m rbireghelper.crawl --match-finals || status=1
+          # What each rule repealed, for the repeal map (pages read once; from the mirror).
+          python -m rbireghelper.crawl --map-repeals || status=1
+          # Write up each new release now, so the Changes page reads it instead of comparing on a visit.
+          python -m rbireghelper.crawl --warm-changes || status=1
+          exit $status
+      - name: Send waiting pages to MEGA
+        if: always() && steps.today.outputs.skip != 'true' && env.MEGA_USER != ''
+        run: python -m rbireghelper.archive --flush
+      - name: Room left in the database
+        if: always() && steps.today.outputs.skip != 'true'
+        run: python -m rbireghelper.crawl --size

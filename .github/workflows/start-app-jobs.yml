@@ -6,9 +6,9 @@ on:
   schedule:
     - cron: "51 0 * * *"     # india-open-data RBI mirror, 06:21 IST daily
     - cron: "6 5 * * 1-6"    # india-open-data liquidity mirror, 10:36 IST Mon to Sat
-    - cron: "21 3 * * *"     # RBIRegHelper crawl, 08:51 IST daily, after the mirror
+    - cron: "21 3 * * *"     # RBIRegHelper crawl (rbireghelper.yml here), 08:51 IST daily, after the mirror
     - cron: "30 0 * * 1"     # FXForecaster refresh, Monday 06:00 IST
-    - cron: "46 5 * * 1-6"   # LiquidityLens data, 11:16 IST Mon to Sat, after the mirror
+    - cron: "46 5 * * 1-6"   # LiquidityLens data (liquiditylens.yml here), 11:16 IST Mon to Sat, after the mirror
     - cron: "31 13 * * 1-5"  # VakraX daily (vakrax.yml here), 19:01 IST Mon to Fri
     - cron: "31 3 * * 0"     # VakraX Sunday digest (vakrax.yml here), 09:01 IST
   workflow_dispatch:
@@ -52,10 +52,10 @@ jobs:
             case "$app" in
               RBIMirror)       start india-open-data rbi-regs.yml ;;
               LiquidityMirror) start india-open-data liquidity.yml ;;
-              RBIRegHelper)    start RBIRegHelper crawl.yml ;;
+              RBIRegHelper)    start app-job-trigger rbireghelper.yml ;;
               PricePulseIndia) start PricePulseIndia refresh-data.yml ;;
               FXForecaster)    start app-job-trigger fxforecaster.yml ;;
-              LiquidityLens)   start LiquidityLens data.yml ;;
+              LiquidityLens)   start app-job-trigger liquiditylens.yml ;;
               VakraX)          start app-job-trigger vakrax.yml mode=daily ;;
               VakraXWeekly)    start app-job-trigger vakrax.yml mode=weekly ;;
             esac

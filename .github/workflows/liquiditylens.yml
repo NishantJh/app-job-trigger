@@ -1,0 +1,89 @@
+name: LiquidityLens
+# Runs LiquidityLens's daily data job here on GitHub's runners (free minutes), so it never needs the home runner.
+# It checks out njtek/LiquidityLens with the njtek token, copies the parsed RBI records from the public
+# india-open-data mirror, runs the backtest and forecast, and pushes records and results to the app's database.
+# RBI refuses GitHub's runners (HTTP 418), so this job never reads RBI itself: if the mirror has no clean run
+# today, the morning run stops and the backup run carries on with the mirror's newest records.
+# These logs are public, so the forecast stays out of them: no step summary and no artifact.
+#
+# Secrets: APPS_TRIGGER_ORG_TOKEN (the njtek token; Contents read on LiquidityLens as well as Actions) and
+# LIQUIDITYLENS_WRITE_DATABASE_URL (the Neon string with write access, the same value as DATABASE_URL in
+# LiquidityLens). LIQUIDITYLENS_DATABASE_URL here is VakraX's read-only string; leave it as it is.
+on:
+  workflow_dispatch:
+    inputs:
+      backup:
+        description: "Backup run: skip if today's run already worked, else use the mirror's newest records"
+        type: boolean
+        default: false
+
+concurrency:
+  group: liquiditylens
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  actions: read   # the backup run looks up whether today's run already worked
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      DATABASE_URL: ${{ secrets.LIQUIDITYLENS_WRITE_DATABASE_URL }}
+      BACKUP: ${{ inputs.backup }}
+    steps:
+      - name: Skip the backup run if today's run already worked
+        id: today
+        if: ${{ inputs.backup }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          done=$(gh api "repos/${{ github.repository }}/actions/workflows/liquiditylens.yml/runs?status=success&created=>=$(date -u +%F)" --jq '.total_count')
+          echo "Successful runs today: $done"
+          if [ "$done" != "0" ]; then echo "skip=true" >> "$GITHUB_OUTPUT"; fi
+      - name: Check the secrets
+        if: steps.today.outputs.skip != 'true'
+        env: { ORG_TOKEN: "${{ secrets.APPS_TRIGGER_ORG_TOKEN }}" }
+        run: |
+          for v in ORG_TOKEN DATABASE_URL; do
+            [ -n "${!v}" ] || { echo "::error::The secret behind $v is missing (see the top of this file)."; exit 1; }
+          done
+      - uses: actions/checkout@v4
+        if: steps.today.outputs.skip != 'true'
+        with:
+          repository: njtek/LiquidityLens
+          token: ${{ secrets.APPS_TRIGGER_ORG_TOKEN }}
+      - uses: actions/setup-python@v5
+        if: steps.today.outputs.skip != 'true'
+        with:
+          python-version-file: .python-version
+          cache: pip
+      - if: steps.today.outputs.skip != 'true'
+        run: pip install -e ".[db]"
+      - name: Copy records from the mirror
+        if: steps.today.outputs.skip != 'true'
+        run: |
+          if ! python -m liquiditylens.mirror --check; then
+            if [ "$BACKUP" != "true" ]; then
+              echo "::error::The mirror has no clean run today; the 13:20 IST backup run carries on without it."
+              exit 1
+            fi
+            echo "::warning::The mirror has no clean run today; using its newest records."
+          fi
+          git clone --quiet --depth 1 --filter=blob:none --sparse --branch data \
+            https://github.com/njtek/india-open-data.git "$RUNNER_TEMP/mirror"
+          git -C "$RUNNER_TEMP/mirror" sparse-checkout set liquidity/parsed
+          mkdir -p data
+          cp -r "$RUNNER_TEMP/mirror/liquidity/parsed" data/parsed
+          ls data/parsed | wc -l | xargs echo "parsed files:"
+      - name: Add stored records the mirror lacks
+        # The mirror holds a shorter history than the database; without this the backtest runs on a few weeks.
+        if: steps.today.outputs.skip != 'true'
+        run: python -m liquiditylens.db fill --data data
+      - name: Backtest and forecast
+        if: steps.today.outputs.skip != 'true'
+        run: python -m liquiditylens.run --data data --out results || echo "Not enough data yet for a forecast."
+      - name: Copy records and results to the app's database
+        if: steps.today.outputs.skip != 'true'
+        run: python -m liquiditylens.db push --data data --results results
