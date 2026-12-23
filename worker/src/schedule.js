@@ -8,7 +8,7 @@ export const JOBS = [
   { app: "india-open-data", workflow: "liquidity.yml", time: "10:35", days: [1, 2, 3, 4, 5, 6] },
   { app: "RBIRegHelper", workflow: "crawl.yml", time: "08:50" },
   // FXForecaster runs in this public repo (free minutes); the workflow checks the private repo out.
-  { app: "app-job-trigger", workflow: "fxforecaster.yml", time: "06:00", days: [1], inputs: { mode: "refresh" } },
+  { app: "app-job-trigger", workflow: "fxforecaster.yml", time: "06:00", inputs: { mode: "refresh" } },
   { app: "LiquidityLens", workflow: "data.yml", time: "11:15", days: [1, 2, 3, 4, 5, 6] },
   // VakraX runs in this public repo too (free minutes, no home runner): the daily run, then Sunday's digest.
   { app: "app-job-trigger", workflow: "vakrax.yml", time: "19:00", days: [1, 2, 3, 4, 5], inputs: { mode: "daily" } },
