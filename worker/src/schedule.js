@@ -11,7 +11,7 @@ export const JOBS = [
   { app: "app-job-trigger", workflow: "rbireghelper.yml", time: "08:50" },
   { app: "app-job-trigger", workflow: "rbireghelper.yml", time: "14:15", inputs: { backup: "true" } },
   // FXForecaster runs in this public repo (free minutes); the workflow checks the private repo out.
-  { app: "app-job-trigger", workflow: "fxforecaster.yml", time: "06:00", days: [1], inputs: { mode: "refresh" } },
+  { app: "app-job-trigger", workflow: "fxforecaster.yml", time: "06:00", inputs: { mode: "refresh" } },
   { app: "app-job-trigger", workflow: "liquiditylens.yml", time: "11:15", days: [1, 2, 3, 4, 5, 6] },
   { app: "app-job-trigger", workflow: "liquiditylens.yml", time: "13:20", days: [1, 2, 3, 4, 5, 6], inputs: { backup: "true" } },
   // VakraX runs in this public repo too (free minutes, no home runner): the daily run, then Sunday's digest.

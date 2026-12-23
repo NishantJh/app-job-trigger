@@ -12,7 +12,7 @@ GitHub runs timed jobs hours late, so `worker/` holds a Cloudflare Worker that w
 | india-open-data | rbi-regs.yml | 06:20 daily |
 | india-open-data | liquidity.yml | 10:35, Monday to Saturday |
 | RBIRegHelper | rbireghelper.yml in this repo | 08:50 daily, after the RBI mirror; backup 14:15 |
-| FXForecaster | fxforecaster.yml in this repo (mode refresh) | Monday 06:00 |
+| FXForecaster | fxforecaster.yml in this repo (mode refresh) | 06:00 daily |
 | LiquidityLens | liquiditylens.yml in this repo | 11:15, Monday to Saturday, after the liquidity mirror; backup 13:20 |
 | VakraX | vakrax.yml in this repo (mode daily: data, export, alert) | 19:00 and 23:45, Monday to Friday; the late run picks up files NSE posts after 19:00 |
 | VakraX | vakrax.yml in this repo (mode weekly: Telegram digest) | 09:00 Sunday |
@@ -45,12 +45,12 @@ Run it by hand from the Actions tab to start one app or all of them.
 FXForecaster's private repo ran out of Actions minutes, so its jobs run here, where public-repo
 minutes are free. `.github/workflows/fxforecaster.yml` checks out `njtek/FXForecaster` with a
 token and runs its `scripts/offsite.sh`. No model code is stored in this repo, but the run logs
-are public: the weekly refresh prints only a summary, and the `backtest` mode prints the model
+are public: the daily refresh prints only a summary, and the `backtest` mode prints the model
 leaderboard.
 
 Modes (Actions tab > FXForecaster > Run workflow):
 
-- `refresh`: run every model on the latest data, publish to the `forecast-data` branch, deploy the site. The Worker starts it every Monday at 06:00 IST.
+- `refresh`: run every model on the latest data, publish to the `forecast-data` branch, deploy the site. The Worker starts it every day at 06:00 IST.
 - `deploy`: rebuild the site with the latest published forecasts, for example after a change to the page is merged.
 - `checks`: lint, unit tests, web build and browser tests for the branch in `ref`.
 - `backtest`: print the model leaderboard for the branch in `ref`.
