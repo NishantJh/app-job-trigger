@@ -108,8 +108,9 @@ jobs:
           for list in drafts draft_directions_by_entity faqs; do
             python -m rbireghelper.crawl --list "$list" --save --skip-saved --docs "$DOCS" || status=1
           done
-          # Master Directions change in place: every day, read new ones and those with a new date on the list.
-          for group in 403 419; do
+          # Master Directions change in place: every day, read new ones and those with a new date on the list,
+          # for commercial banks and every department whose directions also bind them (FMRD, FED, FIDD…).
+          for group in $(python -c "from rbireghelper.sources import MASTER_DIRECTION_GROUPS as g; print(*g)"); do
             python -m rbireghelper.crawl --group "$group" --save --skip-saved --docs 200 || status=1
           done
           # The withdrawn list and moved-text matching change slowly: Sundays only.
