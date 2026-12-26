@@ -1,15 +1,16 @@
 name: VakraX
 # Runs VakraX's scheduled work here, where Actions minutes are free and no home runner is needed: it checks out
-# njtek/VakraX and runs its scripts/daily.sh. daily (19:00 IST Mon-Fri): fetch NSE and FRED data, export the JSON,
+# njtek/VakraX and runs its scripts/daily.sh. daily (19:00 IST Mon-Fri): fetch NSE, FRED and mutual fund (AMFI, SEBI,
+# NSDL) data, export the JSON,
 # send the Telegram alert, upload to R2. weekly (09:00 IST Sunday): the Telegram digest. Nothing is published here:
-# NSE's data and the app's output go only to VakraX's R2 bucket. These logs are public, so VAKRAX_QUIET keeps the
+# NSE's and AMFI's data and the app's output go only to VakraX's R2 bucket. These logs are public, so VAKRAX_QUIET keeps the
 # market calls out of them.
 #
 # Secrets (all but the last are already here for the other apps): APPS_TRIGGER_ORG_TOKEN (the njtek token; it needs
 # Contents read on VakraX as well as Actions), CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID (R2 through wrangler;
 # Workers R2 Storage: Edit), FRED_API_KEY, LIQUIDITYLENS_DATABASE_URL (optional, read-only Neon string). The Telegram bot token stays in VakraX: alerts are left in R2's outbox/
 # and the VakraX bot Worker sends them.
-# On a pull request that changes this file it only checks that NSE's archive answers GitHub's runners.
+# On a pull request that changes this file it only checks that NSE's archive and the fund flows sources answer GitHub's runners.
 on:
   workflow_dispatch:
     inputs:
@@ -48,6 +49,21 @@ jobs:
             case "$out" in 200\ *) ;; *) bad=1 ;; esac
           done
           [ "$bad" = 0 ] || { echo "::error::NSE's archive refused at least one file from GitHub's runner"; exit 1; }
+      - name: Do AMFI, SEBI and NSDL answer this runner? (fund flows page)
+        run: |
+          ua="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/120 Safari/537.36"; bad=0
+          for u in \
+            "https://portal.amfiindia.com/spages/NAVAll.txt" \
+            "https://portal.amfiindia.com/spages/amnov2026repo.xls" \
+            "https://www.amfiindia.com/api/aum-agewise-folio-report?Month=September-2026" \
+            "https://www.amfiindia.com/otherdata/amfi-monthlynote" \
+            "https://www.sebi.gov.in/sebiweb/other/OtherAction.do?doMfd=yes&type=2" \
+            "https://www.fpi.nsdl.co.in/web/Reports/Monthly.aspx"; do
+            out=$(curl -s -o /dev/null -w "%{http_code} %{size_download}" -A "$ua" --max-time 90 "$u") || out="error"
+            echo "$out $u"
+            case "$out" in 200\ *) ;; *) bad=1 ;; esac
+          done
+          [ "$bad" = 0 ] || { echo "::error::A fund flows source refused GitHub's runner"; exit 1; }
 
   run:
     if: github.event_name == 'workflow_dispatch'
@@ -76,7 +92,7 @@ jobs:
         with: { python-version: "3.12" }
       - uses: actions/setup-node@v4
         with: { node-version: "22" }
-      - run: pip install requests pandas numpy pyyaml && npm i -g wrangler@4 >/dev/null
+      - run: pip install requests pandas numpy pyyaml xlrd openpyxl pdfplumber && npm i -g wrangler@4 >/dev/null
       - uses: actions/cache@v4
         if: inputs.mode == 'daily'
         with:
