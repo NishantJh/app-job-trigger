@@ -50,17 +50,25 @@ jobs:
           [ "$bad" = 0 ] || { echo "::error::NSE's archive refused at least one file from GitHub's runner"; exit 1; }
 
   amfi-probe:
-    # Temporary (VakraX MF flows work): does AMFI answer GitHub's runner, and what shape are its files?
-    # Prints structure only. Removed before merge.
+    # Temporary (VakraX MF flows work): runs VakraX's new MF fetch scripts from its PR branch on this runner and checks
+    # them against AMFI's published figures. Prints counts and pass/fail only. Removed before merge.
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+        with: { path: trigger }
+      - uses: actions/checkout@v4
+        with:
+          repository: njtek/VakraX
+          ref: nishant/project-thread-x11mau
+          token: ${{ secrets.APPS_TRIGGER_ORG_TOKEN }}
+          path: vakrax
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
-      - run: pip install xlrd==2.0.1 openpyxl pdfplumber
-      - run: python probe/amfi_probe.py
+      - run: pip install requests pandas numpy pyyaml xlrd openpyxl pdfplumber
+      - working-directory: vakrax
+        run: python ../trigger/probe/amfi_probe.py
 
   run:
     if: github.event_name == 'workflow_dispatch'
