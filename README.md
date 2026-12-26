@@ -35,6 +35,17 @@ Change times in `worker/src/schedule.js`. Run the tests with `cd worker && npm t
    `.github/workflows/start-app-jobs.yml` and the apps' own `schedule:` timers, keeping
    `workflow_dispatch` so jobs can still be run by hand.
 
+## Data health (alerts)
+
+`.github/workflows/data-health.yml` runs `health/check.mjs` at 15:30 and 01:15 IST on GitHub's own timer (not the
+Worker, so it notices if the Worker stops). For every job in `worker/src/schedule.js` it looks for a successful run
+since the job's last start time (90 minutes' grace; backup starts count for the main one), and it checks that the
+india-open-data mirrors finished cleanly and hold recent records. A missed or failed job here or in india-open-data
+is started once more (free public minutes); jobs in private repos are only reported. Problems go in one open issue
+labelled `data-health`, updated in place and commented on only when the problems change, and closed when all is well.
+To get emails, watch this repo (Watch > All activity, or Custom > Issues). Run it by hand from the Actions tab, with
+"dry run" to only see the table. Tests: `node --test health/test/*.test.mjs`.
+
 ## GitHub timer (backup)
 
 `.github/workflows/start-app-jobs.yml` still starts the jobs on GitHub's own timer until step 5.
