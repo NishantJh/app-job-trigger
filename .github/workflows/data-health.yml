@@ -1,0 +1,64 @@
+name: Data health
+# Checks that every timed job in worker/src/schedule.js succeeded since its last start time, and that the
+# india-open-data mirrors hold recent records (health/check.mjs). A missed or failed job in this repo or
+# india-open-data (free public minutes) is started once more. Problems go in one open issue labelled
+# data-health, which GitHub emails to anyone watching this repo; the issue is closed once all is well.
+# It runs on GitHub's own timer, not the Cloudflare Worker, so it still runs if the Worker stops.
+# Secret: APPS_TRIGGER_ORG_TOKEN (the njtek token, Actions read and write). Logs and the issue are public:
+# they hold only job names, times and record dates.
+on:
+  schedule:
+    - cron: "0 10 * * *"   # 15:30 IST, after the morning jobs and their backups
+    - cron: "45 19 * * *"  # 01:15 IST, after VakraX's 23:45 run
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Report only: start no job again and leave the issue alone"
+        type: boolean
+        default: false
+
+concurrency:
+  group: data-health
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Check jobs and mirrors
+        env:
+          GH_TOKEN: ${{ secrets.APPS_TRIGGER_ORG_TOKEN }}
+          HEALTH_DRY_RUN: ${{ inputs.dry_run && '1' || '0' }}
+        run: |
+          node health/check.mjs
+          cat health/out/report.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Open, update or close the alert issue
+        if: ${{ !inputs.dry_run }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh label create data-health --color B60205 --description "A data job or mirror is late" --force >/dev/null
+          open=$(gh issue list --label data-health --state open --json number --jq '.[0].number // empty')
+          key=$(sort health/out/problems.txt | sha256sum | cut -c1-12)
+          if [ -s health/out/problems.txt ]; then
+            { echo "<!-- key:$key -->"; cat health/out/report.md; echo; echo "Problems:"; sed 's/^/- /' health/out/problems.txt; } > body.md
+            if [ -z "$open" ]; then
+              gh issue create --title "Data jobs need a look" --label data-health --body-file body.md
+            else
+              before=$(gh issue view "$open" --json body --jq '.body' | grep -o 'key:[0-9a-f]*' | head -1)
+              gh issue edit "$open" --body-file body.md
+              # Comment only when the set of problems changes, so a long outage sends one email, not one a run.
+              if [ "$before" != "key:$key" ]; then sed 's/^/- /' health/out/problems.txt | gh issue comment "$open" --body-file -; fi
+            fi
+          elif [ -n "$open" ]; then
+            gh issue close "$open" --comment "All jobs and mirrors are up to date again."
+          fi

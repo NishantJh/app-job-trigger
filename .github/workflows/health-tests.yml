@@ -1,0 +1,13 @@
+name: Health tests
+on:
+  pull_request:
+    paths: ["health/**", "worker/src/schedule.js", ".github/workflows/health-tests.yml", ".github/workflows/data-health.yml"]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: node --test health/test/*.test.mjs
